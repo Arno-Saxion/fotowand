@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collega's</title>
+<style>
+  :root {
+    --achtergrond: #111;
+    --tekst: #f2f2f2;
+    --tussenruimte: 1.2vmin;
+    --naamhoogte: 2.4em;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--achtergrond);
+    color: var(--tekst);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    cursor: none;
+  }
+  #wand {
+    display: grid;
+    gap: var(--tussenruimte);
+    padding: var(--tussenruimte);
+    width: 100vw;
+    height: 100vh;
+    justify-content: center;
+    align-content: center;
+  }
+  figure {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  figure img {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: center 25%;
+    border-radius: 0.6vmin;
+    background: #222;
+  }
+  figcaption {
+    height: var(--naamhoogte);
+    line-height: var(--naamhoogte);
+    text-align: center;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #melding {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 3vmin;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+<main id="wand"></main>
+<div id="melding"></div>
+
+<script>
+  // ---- Instellingen ----
+  const FOTOMAP = "fotos/";
+  const LIJST = FOTOMAP + "fotos.json";
+  const VERVERS_SECONDEN = 120;   // hoe vaak de pagina op nieuwe foto's controleert
+  const FOTO_VERHOUDING = 3 / 4;  // breedte/hoogte van een foto (pasfoto = 3:4)
+
+  // Tussenvoegsels die klein blijven (behalve als eerste woord)
+  const TUSSENVOEGSELS = new Set([
+    "van", "de", "der", "den", "het", "'t", "te", "ten", "ter",
+    "in", "op", "aan", "bij", "uit", "von", "la", "le", "du", "da", "di"
+  ]);
+
+  // pietje_puk.jpg -> Pietje Puk ; jan_van_der_berg.jpg -> Jan van der Berg
+  function maakNaam(bestand) {
+    const kaal = decodeURIComponent(bestand).replace(/\.[^.]+$/, "");
+    return kaal
+      .split(/[_\s]+/)
+      .filter(Boolean)
+      .map((woord, i) => {
+        const klein = woord.toLowerCase();
+        if (i > 0 && TUSSENVOEGSELS.has(klein)) return klein;
+        // ook dubbele namen met streepje: anne-marie -> Anne-Marie
+        return klein.split("-").map(d => d.charAt(0).toUpperCase() + d.slice(1)).join("-");
+      })
+      .join(" ");
+  }
+
+  // Kies het aantal kolommen waarbij de foto's zo groot mogelijk zijn en alles op het scherm past
+  function bepaalRaster(aantal) {
+    const wand = document.getElementById("wand");
+    const stijl = getComputedStyle(wand);
+    const gap = parseFloat(stijl.columnGap) || 0;
+    const pad = parseFloat(stijl.paddingLeft) || 0;
+    const naamH = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.4;
+    const B = window.innerWidth - 2 * pad;
+    const H = window.innerHeight - 2 * pad;
+
+    let beste = { kolommen: 1, breedte: 0 };
+    for (let k = 1; k <= aantal; k++) {
+      const rijen = Math.ceil(aantal / k);
+      const maxBreedte = (B - (k - 1) * gap) / k;
+      const maxHoogteFoto = (H - (rijen - 1) * gap) / rijen - naamH;
+      if (maxHoogteFoto <= 0) continue;
+      const breedte = Math.min(maxBreedte, maxHoogteFoto * FOTO_VERHOUDING);
+      if (breedte > beste.breedte) beste = { kolommen: k, breedte, rijen };
+    }
+    return beste;
+  }
+
+  let huidigeLijst = [];
+
+  function teken() {
+    const wand = document.getElementById("wand");
+    const melding = document.getElementById("melding");
+    wand.innerHTML = "";
+
+    if (huidigeLijst.length === 0) {
+      melding.textContent = "Nog geen foto's in de map";
+      melding.style.display = "flex";
+      return;
+    }
+    melding.style.display = "none";
+
+    const { kolommen, breedte } = bepaalRaster(huidigeLijst.length);
+    const fotoHoogte = breedte / FOTO_VERHOUDING;
+    wand.style.gridTemplateColumns = `repeat(${kolommen}, ${breedte}px)`;
+    wand.style.gridAutoRows = `calc(${fotoHoogte}px + var(--naamhoogte))`;
+    // lettergrootte meeschalen met de fotobreedte
+    wand.style.fontSize = Math.max(10, Math.min(28, breedte / 11)) + "px";
+
+    for (const bestand of huidigeLijst) {
+      const fig = document.createElement("figure");
+      const img = document.createElement("img");
+      img.src = FOTOMAP + encodeURIComponent(bestand);
+      img.alt = maakNaam(bestand);
+      img.loading = "eager";
+      const cap = document.createElement("figcaption");
+      cap.textContent = maakNaam(bestand);
+      fig.append(img, cap);
+      wand.append(fig);
+    }
+  }
+
+  async function laad() {
+    try {
+      // ?t=... voorkomt dat de browser een oude lijst uit de cache gebruikt
+      const antwoord = await fetch(LIJST + "?t=" + Date.now(), { cache: "no-store" });
+      if (!antwoord.ok) throw new Error(antwoord.status);
+      const lijst = await antwoord.json();
+      if (JSON.stringify(lijst) !== JSON.stringify(huidigeLijst)) {
+        huidigeLijst = lijst;
+        teken();
+      }
+    } catch (e) {
+      // Netwerk even weg? Dan laten we gewoon de huidige foto's staan.
+      console.warn("Fotolijst niet geladen:", e);
+      if (huidigeLijst.length === 0) {
+        const m = document.getElementById("melding");
+        m.textContent = "Fotolijst niet gevonden (fotos/fotos.json)";
+        m.style.display = "flex";
+      }
+    }
+  }
+
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(teken, 200);
+  });
+
+  laad();
+  setInterval(laad, VERVERS_SECONDEN * 1000);
+</script>
+</body>
+</html>
