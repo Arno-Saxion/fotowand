@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Saxion</title>
+<title>Collega's</title>
 <style>
   :root {
-    --achtergrond: #009c82;
+    --achtergrond: #111;
     --tekst: #f2f2f2;
     --tussenruimte: 1.2vmin;
     --naamhoogte: 2.4em;
-    --header-groen: #009c82;   /* pas aan naar de exacte huisstijlkleur */
+    --header-groen: #009b3a;   /* pas aan naar de exacte huisstijlkleur */
     --header-tekst: #ffffff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,6 +33,19 @@
     font-size: 3.2vmin;
     padding: 2vmin 2vmin;
     letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 2vmin;
+  }
+  header img {
+    flex: none;
+    height: 6vmin;
+    max-width: 22vw;
+    object-fit: contain;
+  }
+  header span {
+    flex: 1;
+    text-align: center;
   }
   #wand {
     display: grid;
@@ -80,7 +93,10 @@
 </style>
 </head>
 <body>
-<header>Saxion Bachelor ICT - Cloud- &amp; CyberSecurity</header>
+<header>
+  <img src="logo.png" alt="Saxion" onerror="this.remove()">
+  <span>Saxion Bachelor ICT - Cloud- &amp; CyberSecurity</span>
+</header>
 <main id="wand"></main>
 <div id="melding"></div>
 
