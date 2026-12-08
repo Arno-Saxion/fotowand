@@ -1,17 +1,3 @@
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Collega's</title>
-<style>
-  :root {
-    --achtergrond: #111;
-    --tekst: #f2f2f2;
-    --tussenruimte: 1.2vmin;
-    --naamhoogte: 2.4em;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%;
     background: var(--achtergrond);
@@ -19,13 +5,26 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
     cursor: none;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    flex: none;
+    background: var(--header-groen);
+    color: var(--header-tekst);
+    text-align: center;
+    font-weight: 700;
+    font-size: 3.2vmin;
+    padding: 2vmin 2vmin;
+    letter-spacing: 0.02em;
   }
   #wand {
     display: grid;
     gap: var(--tussenruimte);
     padding: var(--tussenruimte);
+    flex: 1;
+    min-height: 0;
     width: 100vw;
-    height: 100vh;
     justify-content: center;
     align-content: center;
   }
@@ -65,6 +64,7 @@
 </style>
 </head>
 <body>
+<header>Saxion Bachelor ICT - Cloud- &amp; CyberSecurity</header>
 <main id="wand"></main>
 <div id="melding"></div>
 
@@ -103,8 +103,8 @@
     const gap = parseFloat(stijl.columnGap) || 0;
     const pad = parseFloat(stijl.paddingLeft) || 0;
     const naamH = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.4;
-    const B = window.innerWidth - 2 * pad;
-    const H = window.innerHeight - 2 * pad;
+    const B = wand.clientWidth - 2 * pad;
+    const H = wand.clientHeight - 2 * pad;
 
     let beste = { kolommen: 1, breedte: 0 };
     for (let k = 1; k <= aantal; k++) {
