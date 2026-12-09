@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collega's</title>
+<style>
+  :root {
+    --achtergrond: #111;
+    --tekst: #f2f2f2;
+    --tussenruimte: 1.2vmin;
+    --naamhoogte: 2.4em;
+    --header-groen: #009b3a;   /* pas aan naar de exacte huisstijlkleur */
+    --header-tekst: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--achtergrond);
+    color: var(--tekst);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  body {
+    overflow: hidden;
+    cursor: none;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    flex: none;
+    background: var(--header-groen);
+    color: var(--header-tekst);
+    font-weight: 700;
+    font-size: 3.2vmin;
+    padding: 2vmin;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 2vmin;
+  }
+  header img {
+    flex: none;
+    height: 6vmin;
+    max-width: 22vw;
+    object-fit: contain;
+  }
+  header span {
+    flex: 1;
+    text-align: center;
+  }
+  #wand {
+    display: grid;
+    gap: var(--tussenruimte);
+    padding: var(--tussenruimte);
+    flex: 1;
+    min-height: 0;
+    width: 100vw;
+    justify-content: center;
+    align-content: center;
+  }
+
+  /* ---- Kaartje: voorkant foto, achterkant contactgegevens ---- */
+  figure {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    perspective: 1000px;
+  }
+  .binnen {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+  figure.omgedraaid .binnen { transform: rotateY(180deg); }
+  .voor, .achter {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 0.6vmin;
+    overflow: hidden;
+  }
+  .voor img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+    background: #222;
+    display: block;
+  }
+  .achter {
+    transform: rotateY(180deg);
+    background: var(--header-groen);
+    color: var(--header-tekst);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0.8em;
+    padding: 0.6em;
+    text-align: center;
+    font-size: 0.9em;
+  }
+  .achter a {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    padding: 0.3em 0.5em;
+    border-radius: 0.4em;
+    background: rgba(255, 255, 255, 0.15);
+    max-width: 100%;
+  }
+  .achter .label { display: block; font-size: 0.75em; opacity: 0.8; font-weight: 400; }
+  .achter .leeg { opacity: 0.8; }
+  figcaption {
+    height: var(--naamhoogte);
+    line-height: var(--naamhoogte);
+    text-align: center;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---- Telefoonweergave: scrollen, grotere kaartjes, klikbaar ---- */
+  body.mobiel { overflow-y: auto; cursor: auto; height: auto; min-height: 100%; }
+  body.mobiel header { position: sticky; top: 0; z-index: 2; font-size: 4vw; padding: 3vw; }
+  body.mobiel header img { height: 8vw; }
+  body.mobiel #wand { flex: none; align-content: start; padding: 3vw; gap: 3vw; }
+  body.mobiel figure { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+  #melding {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 3vmin;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Saxion" onerror="this.remove()">
+  <span>Saxion Bachelor ICT - Cloud- &amp; CyberSecurity</span>
+</header>
+<main id="wand"></main>
+<div id="melding"></div>
+
+<script>
+  // ---- Instellingen ----
+  const FOTOMAP = "fotos/";
+  const LIJST = FOTOMAP + "fotos.json";
+  const CONTACTEN = "contacten.json";
+  const BREEDTES = [320, 640, 1280]; // moet gelijk zijn aan BREEDTES in scripts/bouw_site.py
+  const VERVERS_SECONDEN = 120;   // hoe vaak de pagina op nieuwe foto's controleert
+  const FOTO_VERHOUDING = 3 / 4;  // breedte/hoogte van een foto (pasfoto = 3:4)
+  const MOBIEL_TOT = 700;         // schermbreedte (px) waaronder de telefoonweergave geldt
+  const MIN_KAART_MOBIEL = 140;   // minimale kaartbreedte (px) op de telefoon
+
+  // Tussenvoegsels die klein blijven (behalve als eerste woord)
+  const TUSSENVOEGSELS = new Set([
+    "van", "de", "der", "den", "het", "'t", "te", "ten", "ter",
+    "in", "op", "aan", "bij", "uit", "von", "la", "le", "du", "da", "di"
+  ]);
+
+  const stam = bestand => decodeURIComponent(bestand).replace(/\.[^.]+$/, "").toLowerCase();
+
+  // pietje_puk.jpg -> Pietje Puk ; jan_van_der_berg.jpg -> Jan van der Berg
+  function maakNaam(bestand) {
+    return stam(bestand)
+      .split(/[_\s]+/)
+      .filter(Boolean)
+      .map((woord, i) => {
+        if (i > 0 && TUSSENVOEGSELS.has(woord)) return woord;
+        return woord.split("-").map(d => d.charAt(0).toUpperCase() + d.slice(1)).join("-");
+      })
+      .join(" ");
+  }
+
+  const isMobiel = () => window.innerWidth < MOBIEL_TOT;
+
+  // Groot scherm: kies het aantal kolommen waarbij alles op het scherm past en de foto's maximaal zijn.
+  // Telefoon: vaste kolommen en scrollen.
+  function bepaalRaster(aantal) {
+    const wand = document.getElementById("wand");
+    const stijl = getComputedStyle(wand);
+    const gap = parseFloat(stijl.columnGap) || 0;
+    const pad = parseFloat(stijl.paddingLeft) || 0;
+    const B = wand.clientWidth - 2 * pad;
+
+    if (isMobiel()) {
+      const k = Math.max(2, Math.floor((B + gap) / (MIN_KAART_MOBIEL + gap)));
+      return { kolommen: k, breedte: (B - (k - 1) * gap) / k };
+    }
+
+    const naamH = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.4;
+    const H = wand.clientHeight - 2 * pad;
+    let beste = { kolommen: 1, breedte: 0 };
+    for (let k = 1; k <= aantal; k++) {
+      const rijen = Math.ceil(aantal / k);
+      const maxBreedte = (B - (k - 1) * gap) / k;
+      const maxHoogteFoto = (H - (rijen - 1) * gap) / rijen - naamH;
+      if (maxHoogteFoto <= 0) continue;
+      const breedte = Math.min(maxBreedte, maxHoogteFoto * FOTO_VERHOUDING);
+      if (breedte > beste.breedte) beste = { kolommen: k, breedte };
+    }
+    return beste;
+  }
+
+  let huidigeLijst = [];
+  let contacten = {};
+  let laatsteData = "";
+
+  function maakAchterkant(bestand) {
+    const achter = document.createElement("div");
+    achter.className = "achter";
+    const c = contacten[stam(bestand)] || {};
+    if (c.telefoon) {
+      const a = document.createElement("a");
+      a.href = "tel:" + c.telefoon.replace(/[^\d+]/g, "");
+      a.innerHTML = '<span class="label">Telefoon</span>';
+      a.append(c.telefoon);
+      achter.append(a);
+    }
+    if (c.email) {
+      const a = document.createElement("a");
+      a.href = "mailto:" + c.email;
+      a.innerHTML = '<span class="label">E-mail</span>';
+      a.append(c.email);
+      achter.append(a);
+    }
+    if (!c.telefoon && !c.email) {
+      const p = document.createElement("span");
+      p.className = "leeg";
+      p.textContent = "Geen contactgegevens";
+      achter.append(p);
+    }
+    // Tik op een link: bellen/mailen, kaart niet terugdraaien
+    achter.querySelectorAll("a").forEach(a => a.addEventListener("click", e => e.stopPropagation()));
+    return achter;
+  }
+
+  function teken() {
+    const wand = document.getElementById("wand");
+    const melding = document.getElementById("melding");
+    document.body.classList.toggle("mobiel", isMobiel());
+    wand.innerHTML = "";
+
+    if (huidigeLijst.length === 0) {
+      melding.textContent = "Nog geen foto's in de map";
+      melding.style.display = "flex";
+      return;
+    }
+    melding.style.display = "none";
+
+    const { kolommen, breedte } = bepaalRaster(huidigeLijst.length);
+    const fotoHoogte = breedte / FOTO_VERHOUDING;
+    wand.style.gridTemplateColumns = `repeat(${kolommen}, ${breedte}px)`;
+    wand.style.gridAutoRows = `calc(${fotoHoogte}px + var(--naamhoogte))`;
+    wand.style.fontSize = Math.max(11, Math.min(28, breedte / 11)) + "px";
+
+    for (const bestand of huidigeLijst) {
+      const naam = encodeURIComponent(bestand);
+      const fig = document.createElement("figure");
+      const binnen = document.createElement("div");
+      binnen.className = "binnen";
+
+      const voor = document.createElement("div");
+      voor.className = "voor";
+      const img = document.createElement("img");
+      // De browser kiest zelf de kleinste versie die scherp genoeg is (ook voor retina-schermen)
+      img.srcset = BREEDTES.map(b => `${FOTOMAP}${b}/${naam} ${b}w`).join(", ");
+      img.sizes = Math.round(breedte) + "px";
+      img.src = `${FOTOMAP}${BREEDTES[1]}/${naam}`;
+      img.alt = maakNaam(bestand);
+      voor.append(img);
+
+      binnen.append(voor, maakAchterkant(bestand));
+      const cap = document.createElement("figcaption");
+      cap.textContent = maakNaam(bestand);
+      fig.append(binnen, cap);
+
+      // Alleen op de telefoon omdraaien; er staat steeds maar één kaart om
+      fig.addEventListener("click", () => {
+        if (!isMobiel()) return;
+        const wasOm = fig.classList.contains("omgedraaid");
+        wand.querySelectorAll("figure.omgedraaid").forEach(f => f.classList.remove("omgedraaid"));
+        if (!wasOm) fig.classList.add("omgedraaid");
+      });
+      wand.append(fig);
+    }
+  }
+
+  async function haalJson(url, standaard) {
+    try {
+      const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      return await r.json();
+    } catch (e) {
+      console.warn("Niet geladen:", url, e);
+      return standaard;
+    }
+  }
+
+  async function laad() {
+    const lijst = await haalJson(LIJST, null);
+    if (lijst === null) {
+      if (huidigeLijst.length === 0) {
+        const m = document.getElementById("melding");
+        m.textContent = "Fotolijst niet gevonden (fotos/fotos.json)";
+        m.style.display = "flex";
+      }
+      return; // netwerk even weg: huidige foto's laten staan
+    }
+    const nieuweContacten = await haalJson(CONTACTEN, contacten);
+    const data = JSON.stringify([lijst, nieuweContacten]);
+    if (data !== laatsteData) {
+      laatsteData = data;
+      huidigeLijst = lijst;
+      contacten = nieuweContacten;
+      teken();
+    }
+  }
+
+  let resizeTimer, vorigeBreedte = window.innerWidth;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      // Op telefoons verandert de hoogte bij scrollen (adresbalk); alleen bij andere breedte opnieuw tekenen
+      if (isMobiel() && window.innerWidth === vorigeBreedte) return;
+      vorigeBreedte = window.innerWidth;
+      teken();
+    }, 200);
+  });
+
+  laad();
+  setInterval(laad, VERVERS_SECONDEN * 1000);
+</script>
+</body>
+</html>
