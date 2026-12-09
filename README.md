@@ -34,17 +34,17 @@ Zet het officiële logo als `logo.png` (of `logo.svg`, pas dan `index.html` aan)
 
 ## Contactgegevens (telefoonweergave)
 
-Op een telefoon kun je op een foto tikken: de kaart draait om en toont telefoonnummer en e-mailadres
+Op een telefoon kun je op een foto tikken: de kaart draait om en toont docentafkorting, telefoonnummer en e-mailadres
 (aantikken om te bellen of mailen). Op het grote scherm draait er niets om.
 
 De gegevens staan in `contacten.csv` (kan in Excel, opslaan als CSV):
 
 ```
-bestand;telefoon;email
-pietje_puk;06 12345678;p.puk@saxion.nl
+bestand;afkorting;telefoon;email
+pietje_puk;PUK01;06 12345678;p.puk@saxion.nl
 ```
 
-`bestand` is de naam van de foto, met of zonder `.jpg`. Ontbreekt iemand, dan staat op de achterkant
+`bestand` is de naam van de foto, met of zonder `.jpg`. De afkorting is 3 letters + 2 cijfers; de Action waarschuwt in zijn log als een afkorting daar niet aan voldoet. Ontbreekt iemand, dan staat op de achterkant
 "Geen contactgegevens". Let op: dit bestand en de gegevens op de site zijn openbaar.
 
 ## Aanpassen

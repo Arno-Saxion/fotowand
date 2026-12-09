@@ -116,6 +116,7 @@
   }
   .achter .label { display: block; font-size: 0.75em; opacity: 0.8; font-weight: 400; }
   .achter .leeg { opacity: 0.8; }
+  .achter .afkorting { font-size: 1.6em; font-weight: 800; letter-spacing: 0.08em; }
   figcaption {
     height: var(--naamhoogte);
     line-height: var(--naamhoogte);
@@ -225,6 +226,12 @@
     const achter = document.createElement("div");
     achter.className = "achter";
     const c = contacten[stam(bestand)] || {};
+    if (c.afkorting) {
+      const s = document.createElement("span");
+      s.className = "afkorting";
+      s.textContent = c.afkorting;
+      achter.append(s);
+    }
     if (c.telefoon) {
       const a = document.createElement("a");
       a.href = "tel:" + c.telefoon.replace(/[^\d+]/g, "");
@@ -239,7 +246,7 @@
       a.append(c.email);
       achter.append(a);
     }
-    if (!c.telefoon && !c.email) {
+    if (!c.afkorting && !c.telefoon && !c.email) {
       const p = document.createElement("span");
       p.className = "leeg";
       p.textContent = "Geen contactgegevens";
