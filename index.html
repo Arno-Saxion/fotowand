@@ -184,6 +184,7 @@
   }
 
   const isMobiel = () => window.innerWidth < MOBIEL_TOT;
+  const letterGrootte = breedte => Math.max(11, Math.min(28, breedte / 11));
 
   // Groot scherm: kies het aantal kolommen waarbij alles op het scherm past en de foto's maximaal zijn.
   // Telefoon: vaste kolommen en scrollen.
@@ -199,15 +200,18 @@
       return { kolommen: k, breedte: (B - (k - 1) * gap) / k };
     }
 
-    const naamH = parseFloat(getComputedStyle(document.documentElement).fontSize) * 2.4;
     const H = wand.clientHeight - 2 * pad;
     let beste = { kolommen: 1, breedte: 0 };
     for (let k = 1; k <= aantal; k++) {
       const rijen = Math.ceil(aantal / k);
       const maxBreedte = (B - (k - 1) * gap) / k;
-      const maxHoogteFoto = (H - (rijen - 1) * gap) / rijen - naamH;
-      if (maxHoogteFoto <= 0) continue;
-      const breedte = Math.min(maxBreedte, maxHoogteFoto * FOTO_VERHOUDING);
+      // de naamregel schaalt mee met de kaartbreedte, dus een paar keer bijstellen
+      let breedte = maxBreedte;
+      for (let i = 0; i < 4; i++) {
+        const maxHoogteFoto = (H - (rijen - 1) * gap) / rijen - 2.4 * letterGrootte(breedte);
+        breedte = Math.min(maxBreedte, Math.max(0, maxHoogteFoto) * FOTO_VERHOUDING);
+      }
+      if (breedte <= 0) continue;
       if (breedte > beste.breedte) beste = { kolommen: k, breedte };
     }
     return beste;
@@ -263,7 +267,7 @@
     const fotoHoogte = breedte / FOTO_VERHOUDING;
     wand.style.gridTemplateColumns = `repeat(${kolommen}, ${breedte}px)`;
     wand.style.gridAutoRows = `calc(${fotoHoogte}px + var(--naamhoogte))`;
-    wand.style.fontSize = Math.max(11, Math.min(28, breedte / 11)) + "px";
+    wand.style.fontSize = letterGrootte(breedte) + "px";
 
     for (const bestand of huidigeLijst) {
       const naam = encodeURIComponent(bestand);
