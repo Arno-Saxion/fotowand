@@ -13,6 +13,7 @@ Draait automatisch in de GitHub Action, maar kan ook lokaal (pip install pillow)
 """
 import csv
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -63,7 +64,7 @@ for pad in bestanden:
     json.dumps(lijst, indent=2, ensure_ascii=False), encoding="utf-8")
 print(f"{len(lijst)} foto's verwerkt in {len(BREEDTES)} formaten")
 
-# Contactgegevens: contacten.csv met kolommen bestand;telefoon;email
+# Contactgegevens: contacten.csv met kolommen bestand;afkorting;telefoon;email
 # (scheidingsteken ; of , — Excel mag hem gewoon opslaan als CSV)
 contacten = {}
 csv_pad = ROOT / "contacten.csv"
@@ -76,7 +77,11 @@ if csv_pad.exists():
         if not bestand:
             continue
         sleutel = Path(bestand).stem.lower() if "." in bestand else bestand.lower()
-        contacten[sleutel] = {"telefoon": rij.get("telefoon", ""), "email": rij.get("email", "")}
+        afkorting = rij.get("afkorting", "").upper()
+        if afkorting and not re.fullmatch(r"[A-Z]{3}\d{2}", afkorting):
+            print(f"Let op: afkorting '{afkorting}' van {sleutel} is niet 3 letters + 2 cijfers")
+        contacten[sleutel] = {"afkorting": afkorting,
+                              "telefoon": rij.get("telefoon", ""), "email": rij.get("email", "")}
     fotonamen = {Path(f).stem.lower() for f in lijst}
     for ontbreekt in sorted(fotonamen - contacten.keys()):
         print(f"Let op: geen contactgegevens voor {ontbreekt}")
